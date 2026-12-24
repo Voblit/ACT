@@ -1,0 +1,6 @@
+{
+    "name": "ACT",
+    "targetName": "ACT",
+    "targetType": "executable",
+    "targetPath": "bin"
+}

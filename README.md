@@ -45,16 +45,10 @@ main() {
 
 ## Install
 
-You need a D compiler (to build `actc`) and GCC or Clang (to build your programs).
+You need a D compiler (to build `actc`) and GCC or Clang (to build your programs). This is multiplatform, as long as dub is installed.
 
 ```
-ldc2 -of=actc src/*.d
-```
-
-On Windows, with `dmd`:
-
-```
-dmd -of=actc.exe src\main.d src\lexer.d src\parser.d src\ast.d src\codegen.d
+dub build
 ```
 
 Optional but recommended: install the Boehm GC library for automatic memory cleanup since I didn't make an automatic garbage collector.
@@ -62,11 +56,11 @@ Optional but recommended: install the Boehm GC library for automatic memory clea
 ## Usage
 
 ```
-actc hello.act                 
-actc --run hello.act           
-actc --run todo.act add milk   
-actc --only-c hello.act        
-actc -lcurl --run app.act      
+./ACT hello.act                 
+./ACT --run hello.act           
+./ACT --run todo.act add milk   
+./ACT --only-c hello.act        
+./ACT -lcurl --run app.act      
 ```
 
 | Command | What it does |
@@ -135,7 +129,8 @@ main() {
 
 ## How it works
 
-`actc` runs a lexer, a parser and a code generator written in D, then calls GCC to compile. All the generated C code goes into a folder called build and the binaries are pulled out of it.
+`ACT` runs a lexer, a parser and a code generator written in D, then calls GCC to compile. All the generated C code goes into a folder called build and the binaries are pulled out of it.
+
 ## Contributing
 
 Issues and ideas are welcome. Please include the `.act` code and the error message when reporting a bug.

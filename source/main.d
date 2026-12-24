@@ -26,30 +26,31 @@ Does NOT do the following:
 
 */ 
 
-
+enum useColors = false;
+//turn this OFF if in IDE, and ON if pushing to github! remember that stupid voblit
 import lexer;
 import parser;
 import codegen;
 import ast;
 
-enum RESET   = "\033[0m";
-enum RED     = "\033[31m";
-enum GREEN   = "\033[32m";
-enum YELLOW  = "\033[33m";
-enum CYAN    = "\033[36m";
-
+string RESET    = "\033[0m";
+string MAHOGANY = "\033[38;2;130;45;35m";
+string RED      = "\033[38;2;175;40;40m";
+string ORANGE   = "\033[38;2;190;100;30m";
+string PURPLE   = "\033[38;2;125;70;160m";
 void main(string[] args) {
     bool customName = false;
     bool onlyC = false;
     bool multi = false;
     bool isWizard = false;
     bool runAfter = false;
+    if (!useColors) RESET = MAHOGANY = RED = ORANGE = PURPLE = "";
     string[] files;
     string[] progArgs;
     string[] gccArgs;
 
-    string ver = "1.3.0";
-//uptade notes: made it faster with a squeezer, made gcc optimize it more, and overhauled gerry.
+    string ver = "1.3.1";
+//uptade notes: compressed it further, removing 9% of lines from outputted C.
 
 
     foreach (arg; args[1 .. $]) {
@@ -65,7 +66,7 @@ void main(string[] args) {
     }
 
     if (isWizard || files.length == 0) {
-        writeln(GREEN ~ `
+        writeln(MAHOGANY ~ `
    ###     #####  #######
   #   #   #     #    #
  #     #  #          #
@@ -73,19 +74,19 @@ void main(string[] args) {
  #     #  #     #    #
  #     #   #####     #
     ` ~ RESET);
-        writeln(YELLOW ~ "Another (to-)C Transpiler" ~ RESET);
+        writeln(ORANGE ~ "Another (to-)C Transpiler" ~ RESET);
         writeln("Written by Voblit McVoblit (2026)");
         writefln("version %s", ver);
-        write(CYAN ~ "file(s)?: " ~ RESET);
+        write(PURPLE ~ "file(s)?: " ~ RESET);
         string input = readln().strip();
         if (input.length == 0) return;
 
         files = input.split();
 
-        write(CYAN ~ "compile to c only? (y): " ~ RESET);
+        write(PURPLE ~ "compile to c only? (y): " ~ RESET);
         string ans = readln().strip().toLower();
         if (ans == "y" || ans == "yes") onlyC = true;
-	write(CYAN ~ "custom file output name? if no, it defaults to a.out or a.exe (y):" ~ RESET);
+	write(PURPLE ~ "custom file output name? if no, it defaults to a.out or a.exe (y):" ~ RESET);
 	ans = readln().strip.toLower();
 	if (ans == "y" || ans == "yes") customName = true;
     }
@@ -186,7 +187,7 @@ string runPipeline(string inFile, bool onlyC, bool customName, string[] gccArgs)
     string total = onlyC ? "1" : "4";
 
     try {
-        writeln(CYAN ~ "[1/" ~ total ~ "] Transpiling " ~ inFile ~ " -> " ~ cOutFile ~ "..." ~ RESET);
+        writeln(PURPLE ~ "[1/" ~ total ~ "] Transpiling " ~ inFile ~ " -> " ~ cOutFile ~ "..." ~ RESET);
 
         Source[] sources;
         bool[string] processed;
@@ -200,7 +201,7 @@ string runPipeline(string inFile, bool onlyC, bool customName, string[] gccArgs)
         foreach (name, code; generator.files) std.file.write(buildPath(outDir, name), squeeze(code));
 
         if (onlyC) {
-            writeln(GREEN ~ "[Success] Output native C file: " ~ buildPath(currentDir, cOutFile) ~ RESET);
+            writeln(MAHOGANY ~ "[Success] Output native C file: " ~ buildPath(currentDir, cOutFile) ~ RESET);
             return cOutFile;
         }
 	string binName;
@@ -215,12 +216,12 @@ string runPipeline(string inFile, bool onlyC, bool customName, string[] gccArgs)
         string builtBinary = buildPath(buildDir, binName);
         string rootBinary = buildPath(currentDir, binName);
 
-        writeln(CYAN ~ "[2/4] Invoking GCC for " ~ appName ~ "..." ~ RESET);
+        writeln(PURPLE ~ "[2/4] Invoking GCC for " ~ appName ~ "..." ~ RESET);
         string[] cmd = ["gcc", "-std=gnu11", "-O2", "-flto", "-s", "-fwrapv", "-fsigned-char","-o",builtBinary];
         foreach (name; generator.files.keys)
             if (name.endsWith(".c")) cmd ~= buildPath(buildDir, name);
         if (generator.needsGC && hasGC(buildDir)) cmd ~= ["-DACT_GC", "-lgc"];
-        else if (generator.needsGC) writeln(YELLOW ~ "warn: there is no garbage collector, so only expect memory cleared once the program exits. Go ahead and use free or download Boehm GC" ~ RESET);
+        else if (generator.needsGC) writeln(ORANGE ~ "warn: there is no garbage collector, so only expect memory cleared once the program exits. Go ahead and use free or download Boehm GC" ~ RESET);
         cmd ~= ["-I", sourceDir] ~ gccArgs ~ "-lm";
         auto pid = spawnProcess(cmd);
         if (wait(pid) != 0) {
@@ -228,13 +229,13 @@ string runPipeline(string inFile, bool onlyC, bool customName, string[] gccArgs)
             return null;
         }
 
-        writeln(CYAN ~ "[3/4] Copying " ~ binName ~ " back to here..." ~ RESET);
+        writeln(PURPLE ~ "[3/4] Copying " ~ binName ~ " back to here..." ~ RESET);
         copy(builtBinary, rootBinary);
 
         // i made it specifiy linux so that people on macOS cannot use this at all!
         version(linux) setAttributes(rootBinary, getAttributes(builtBinary));
         remove(builtBinary);
-        writeln(GREEN ~ "[4/4] Yippe! Final output: " ~ rootBinary ~ RESET);
+        writeln(MAHOGANY ~ "[4/4] Yippe! Final output: " ~ rootBinary ~ RESET);
         return rootBinary;
     } catch (Exception e) {
         stderr.writeln(RED ~ "Uh oh: Transpilation failed: " ~ e.msg ~ RESET);
