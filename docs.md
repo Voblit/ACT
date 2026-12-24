@@ -16,10 +16,11 @@
 | Slices | `a[1..3]`, `a[1..$]`, `s[0..2]` |
 | Structs | `struct P { int x; }  P p = P(1);  p.x` |
 | Imports | `import rand;  rand::RandInt(2,5)` |
-| Pointers | `Node* n = new Node(1, null);  n->val  &x  *p` |
+| Pointers | `Node node; node.val = val;node.next = *head; *head = &node;` |
 | Unions | `union V { int i; float f; }  V v;  v.i = 1;` |
 
 Arrays are shared, so handing one to a function does not create a copy. Contrary to this, structs are copied when handed or assigned. Declare structs before using them (duh).
+There is no `new` keyword, or `malloc.` For creating linked lists, use the examples in pointers, while for arrays, just do `~=`.
 
 ## Controlling teh program and variables
 
