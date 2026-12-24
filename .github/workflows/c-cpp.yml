@@ -37,20 +37,21 @@ jobs:
 
           dub build --build=release --force --non-interactive
 
-          target=$(dub describe --data=target-path --data-list | tail -n 1)
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            target="bin/ACT.exe"
+            output="dist/actc-windows-latest.exe"
+          else
+            target="bin/ACT"
+            output="dist/actc-ubuntu-latest"
+          fi
 
           if [ ! -f "$target" ]; then
-            echo "DUB reported an invalid executable path: $target"
-            echo "Searching for ACT executables:"
-            find . -type f \( -name "ACT" -o -name "ACT.exe" \)
+            echo "Build output not found: $target"
+            find bin -maxdepth 2 -type f
             exit 1
           fi
 
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            cp "$target" dist/actc-windows-latest.exe
-          else
-            cp "$target" dist/actc-ubuntu-latest
-          fi
+          cp "$target" "$output"
 
       - name: Get date
         id: date
@@ -123,4 +124,3 @@ jobs:
               done
 
           gh release upload latest dist/* --repo "$REPO" --clobber
-
