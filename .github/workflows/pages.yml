@@ -39,7 +39,7 @@ jobs:
       - name: Build site
         run: |
           mkdir _site
-          ldc2 -mtriple=wasm32-unknown-wasip1 -O2 -od="$RUNNER_TEMP/obj" -of=_site/actc.wasm src/*.d
+          ldc2 -mtriple=wasm32-unknown-wasip1 -O2 -od="$RUNNER_TEMP/obj" -of=_site/actc.wasm source/*.d
           cp index.html README.md docs.md A.png _site/
 
       - uses: actions/upload-pages-artifact@v3

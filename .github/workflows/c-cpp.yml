@@ -1,8 +1,9 @@
+
 name: build
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
 
 permissions:
   contents: read
@@ -13,36 +14,53 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        dc: [dmd, ldc]
+
     runs-on: ${{ matrix.os }}
+
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
     steps:
       - uses: actions/checkout@v7
-      - name: Install D compiler
+
+      - name: Install LDC
         uses: dlang-community/setup-dlang@v2
         with:
-          compiler: ${{ matrix.dc }}
+          compiler: ldc
 
-      - name: make 
+      - name: Build with DUB
         shell: bash
         run: |
-          ext=""
-          if [ "$RUNNER_OS" == "Windows" ]; then ext=".exe"; fi
+          set -euo pipefail
+
           mkdir -p dist
-          $DC -of="dist/actc-${{ matrix.os }}-${{ matrix.dc }}$ext" src/*.d
-      - name: remove .o
-        shell: bash
-        run: rm -f dist/*.o dist/*.obj
+
+          dub build --build=release --force --non-interactive
+
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ext=".exe"
+          else
+            ext=""
+          fi
+
+          target=$(find . -type f \( -name "actc" -o -name "actc.exe" \) \
+            -not -path "./.dub/*" -not -path "./dist/*" | head -n 1)
+
+          if [ -z "$target" ]; then
+            echo "Could not find ACT executable."
+            exit 1
+          fi
+
+          cp "$target" "dist/actc-${{ matrix.os }}$ext"
+
       - name: Get date
         id: date
         shell: bash
         run: echo "today=$(date +'%Y-%m-%d')" >> "$GITHUB_OUTPUT"
-          
+
       - uses: actions/upload-artifact@v4
         with:
-          name: build-${{ matrix.os }}-${{ matrix.dc }}-${{ steps.date.outputs.today }}
+          name: build-${{ matrix.os }}-${{ steps.date.outputs.today }}
           path: dist/*
           if-no-files-found: error
 
@@ -50,12 +68,15 @@ jobs:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+
     permissions:
       contents: write
+
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REPO: ${{ github.repository }}
       SHA: ${{ github.sha }}
+
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,6 +97,7 @@ jobs:
       - name: Update release
         run: |
           set -euo pipefail
+
           {
             echo "## ACT (latest)"
             echo
@@ -83,8 +105,9 @@ jobs:
             echo
             echo "### Downloads"
             echo
-            echo "Binaries are named actc-<os>-<compiler> (Windows builds end in .exe)."
-          } > body.md 
+            echo "- actc-windows-latest.exe"
+            echo "- actc-ubuntu-latest"
+          } > body.md
 
           if gh release view latest --repo "$REPO" >/dev/null 2>&1; then
             gh release edit latest --repo "$REPO" \
@@ -92,14 +115,13 @@ jobs:
           else
             gh release create latest --repo "$REPO" --target "$SHA" \
               --title "ACT (latest build)" --notes-file body.md --latest
-          fi 
+          fi
 
-          # remove stale assets
           gh release view latest --repo "$REPO" --json assets --jq '.assets[].name' \
             | while IFS= read -r asset; do
                 [ -z "$asset" ] && continue
-                echo "stale asset: $asset"
                 gh release delete-asset latest "$asset" --repo "$REPO" --yes
               done
 
           gh release upload latest dist/* --repo "$REPO" --clobber
+
