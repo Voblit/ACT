@@ -26,7 +26,7 @@ Does NOT do the following:
 
 */ 
 
-enum useColors = false;
+enum useColors = true;
 //turn this OFF if in IDE, and ON if pushing to github! remember that stupid voblit
 import lexer;
 import parser;
