@@ -1,9 +1,9 @@
 module codegen;
 /*
 codegen.d - ACT Code Generator.
-
+ 
 (C) 2026 Voblit McVoblit.
-
+ 
 yeah
 */
 import ast;
@@ -12,14 +12,14 @@ import std.algorithm : canFind;
 import std.regex : regex, matchFirst;
 import std.string : toUpper, strip, startsWith, endsWith;
 import std.algorithm : sort;
-
+ 
 class CCodegen {
     string[string] files;
     bool needsGC;
     private string appName;
-
+ 
     this(string appName) { this.appName = appName; }
-
+ 
     private string arrayCode(string n, string t, string used) {
         string a = "act_" ~ n ~ "_arr";
         if (!used.canFind(a)) return "";
@@ -28,7 +28,7 @@ class CCodegen {
         bool push = of || used.canFind(a ~ "_push(");
         bool at = used.canFind(a ~ "_at(");
         bool freeOp = used.canFind(a ~ "_free(");
-
+ 
         string res = "typedef struct " ~ a ~ " " ~ a ~ ";\n" ~
             "struct " ~ a ~ " { " ~ t ~ "* data; int length, capacity; };\n";
         if (push) res ~= "static inline void " ~ a ~ "_push(" ~ a ~ "* a, " ~ t ~ " v) {
@@ -40,8 +40,11 @@ class CCodegen {
 }\n";
         if (of) res ~= "static inline " ~ a ~ "* " ~ a ~ "_of(int n, " ~ t ~ " const* items) {
     " ~ a ~ "* a = act_check(ACT_ALLOC(sizeof *a));
-    a->data = 0; a->length = a->capacity = 0;
-    for (int i = 0; i < n; i++) " ~ a ~ "_push(a, items[i]);
+    a->data = 0; a->length = a->capacity = n;
+    if (n > 0) {
+        a->data = act_check(ACT_ALLOC(n * sizeof(" ~ t ~ ")));
+        memcpy(a->data, items, n * sizeof(" ~ t ~ "));
+    }
     return a;
 }\n";
         if (slice) res ~= "static inline " ~ a ~ "* " ~ a ~ "_slice(" ~ a ~ "* a, int lo, int hi) {
@@ -57,7 +60,7 @@ class CCodegen {
 }\n";
         return res;
     }
-
+ 
     private string runtime(string used, string basicArrays) {
         string[] helpers;
         void need(string name, string code) {
@@ -65,7 +68,7 @@ class CCodegen {
             helpers = code ~ helpers;
             used ~= code;
         }
-
+ 
         string late;
         if (used.canFind("act_split(")) {
             late = q"C
@@ -87,7 +90,7 @@ static inline act_string_arr* act_split(const char* s, const char* sep) {
 C";
             used ~= late;
         }
-
+ 
         need("act_scan_char", q"C
 static inline int act_scan_char(char* out) {
     int c = getchar();
@@ -372,7 +375,7 @@ static inline void act_check_slice(int lo, int hi, int length) {
 }
 C");
         need("act_throwf", q"C
-static inline void act_throwf(const char* fmt, ...) {
+static __attribute__((noinline, cold, noreturn)) void act_throwf(const char* fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
     vsnprintf(act_error_buf, sizeof act_error_buf, fmt, ap);
@@ -386,7 +389,7 @@ struct act_try { jmp_buf buf; act_try* prev; };
 extern act_try* act_try_top;
 extern const char* act_error_msg;
 extern char act_error_buf[256];
-static inline void act_throw(const char* msg) {
+static __attribute__((noinline, cold, noreturn)) void act_throw(const char* msg) {
     if (!act_try_top) {
         fprintf(stderr, "Error: %s\n", msg);
         exit(1);
@@ -401,7 +404,7 @@ static inline void* act_check(void* p) {
     return p;
 }
 C");
-
+ 
         needsGC = used.canFind("ACT_ALLOC(") || used.canFind("ACT_REALLOC(") || used.canFind("ACT_FREE(");
         string alloc;
         if (needsGC) alloc = q"C
@@ -419,7 +422,7 @@ C");
 #endif
 C";
         used ~= alloc;
-
+ 
         string includes;
         if (["printf(", "fputs(", "getchar(", "fflush(", "fopen("].canFindAny(used)) includes ~= "#include <stdio.h>\n";
         if (["exit(", "malloc", "atoi(", "atof(", "system(", "strtoll(", "strtoull(", "strtod("].canFindAny(used)) includes ~= "#include <stdlib.h>\n";
@@ -429,26 +432,26 @@ C";
         if (["setjmp(", "jmp_buf"].canFindAny(used)) includes ~= "#include <setjmp.h>\n";
         if (["va_list"].canFindAny(used)) includes ~= "#include <stdarg.h>\n";
         if (!matchFirst(used, regex(`\b(bool|true|false)\b`)).empty) includes ~= "#include <stdbool.h>\n";
-
+ 
         return includes ~ alloc ~ helpers.join("") ~ basicArrays ~ late;
     }
-
+ 
     private string arrayBase(string n) {
         while (true) {
             if (n.endsWith("_arr") || n.endsWith("_ptr")) n = n[0 .. $-4];
             else return n;
         }
     }
-
+ 
     private int arrayDepth(string n) {
         int d = 0;
         while (n.endsWith("_arr") || n.endsWith("_ptr")) { n = n[0 .. $-4]; d++; }
         return d;
     }
-
+ 
     private string assign(DeclNode g) { return g.info.cname ~ " = " ~ g.expr.toC() ~ ";"; }
     private string declaration(DeclNode g) { return cType(g.expr.type) ~ " " ~ g.info.cname ~ ";"; }
-
+ 
     void generate(Module[] modules) {
         bool hasMain = false;
         string used;
@@ -471,7 +474,7 @@ C";
             }
         }
         if (!hasMain) throw new Exception("No main() function found");
-
+ 
         if (used.canFind("act_split(")) {
             arrayElems["string"] = "const char*";
             used ~= "\nact_string_arr_of( act_string_arr_push( act_string_arr\n";
@@ -484,7 +487,7 @@ C";
             if (code.length) { arrayCodes[n] = code; used ~= code; }
         }
         names.sort!((a, b) => arrayDepth(a) < arrayDepth(b));
-
+ 
         string[string] structOwner;
         bool[string] instStructs;
         foreach (mod; modules) foreach (s; mod.structs) { structOwner[s.name] = mod.name; if (s.isInstance) instStructs[s.name] = true; }
@@ -521,17 +524,17 @@ C";
         if (typeDecls.length) shared_ ~= typeDecls ~ "\n";
         bool single = modules.length == 1;
         string tryDefs = shared_.canFind("act_try_top") ? "act_try* act_try_top;\nconst char* act_error_msg;\nchar act_error_buf[256];" : "";
-
+ 
         foreach (mod; modules) {
             string name = mod.name.length ? mod.name : appName;
-
+ 
             string[] types;
             foreach (s; mod.structs) {
                 types ~= s.toC();
                 if (s.isInstance) if (auto ia = s.name in instanceArrays) types ~= *ia;
             }
             if (auto arrs = mod.name in moduleArrays) types ~= *arrs;
-
+ 
             string[] protos, bodies, staticProtos;
             foreach (fn; mod.functions) {
                 if (fn.name != "main") (fn.isStatic && !single ? staticProtos : protos) ~= fn.signature() ~ ";";
@@ -539,11 +542,11 @@ C";
                 if (!needsGC) code = code.replace("    ACT_INIT();\n", "");
                 bodies ~= ["", code];
             }
-
+ 
             string[] includes;
             foreach (h; mod.headers) includes ~= "#include <" ~ h ~ ">";
             types = includes ~ types;
-
+ 
             if (single) {
                 string[] out_;
                 if (shared_.length) out_ ~= shared_;
@@ -553,7 +556,7 @@ C";
                 files[name ~ ".c"] = out_.join("\n") ~ "\n";
                 return;
             }
-
+ 
             string guard = "ACT_MOD_" ~ name.toUpper().replace("-", "_").replace(".", "_") ~ "_H";
             string[] h = ["#ifndef " ~ guard, "#define " ~ guard];
             if (shared_.length) h ~= "#include \"act_runtime.h\"";
@@ -574,10 +577,41 @@ C";
         }
         if (shared_.length) files["act_runtime.h"] = "#ifndef ACT_RUNTIME_H\n#define ACT_RUNTIME_H\n" ~ shared_ ~ "#endif\n";
     }
-
+ 
 }
-
+ 
 private bool canFindAny(string[] needles, string text) {
     foreach (n; needles) if (text.canFind(n)) return true;
     return false;
 }
+string squeeze(string code) {
+    import std.ascii : isAlphaNum;
+    import std.string : splitLines;
+    static bool word(char c) { return isAlphaNum(c) || c == '_'; }
+    string res;
+    foreach (raw; code.splitLines) {
+        string line = raw.strip;
+        if (!line.length) continue;
+        if (line[0] == '#') { res ~= line ~ "\n"; continue; }
+        char quote = 0, prev = 0;
+        for (size_t i = 0; i < line.length; i++) {
+            char c = line[i];
+            if (quote) {
+                if (c == '\\' && i + 1 < line.length) { res ~= c; c = line[++i]; }
+                else if (c == quote) quote = 0;
+            } else if (c == '"' || c == '\'') quote = c;
+            else if (c == ' ') {
+                char next = i + 1 < line.length ? line[i + 1] : 0;
+                bool punct = "(){}[];,".canFind(prev) || "(){}[];,".canFind(next);
+                bool oneWord = word(prev) != word(next) && prev != '.' && next != '.'
+                    && !("eEpP".canFind(prev) && (next == '+' || next == '-'));
+                if (punct || oneWord || next == ' ') continue;
+            }
+            res ~= c;
+            prev = c;
+        }
+        res ~= "\n";
+    }
+    return res;
+}
+ 

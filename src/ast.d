@@ -186,10 +186,12 @@ string printCode(string expr, string type, bool nested = false) {
 }
 //this is gerry, say hello to gerry!
 
-class Gerry{
+class Gerry {
     string name;
-    this(string name){
+    int age;
+    this(string name, int age) {
         this.name = name;
+        this.age = age;
     }
 }
 // he does absolutely nothing. 
@@ -576,7 +578,7 @@ class ArrayNewNode : ExprNode {
     override string toC() {
         string a = "act_" ~ arrName(elemType(type)) ~ "_arr";
         return "({ int act_n = " ~ size.toC() ~ "; act_check_size(act_n); " ~ a ~ "* act_a = " ~ a ~
-            "_of(0, 0); for (int act_i = 0; act_i < act_n; act_i++) " ~ a ~ "_push(act_a, " ~ fill.toC() ~ "); act_a; })";
+            "_of(0, 0); if (act_n > 0) { act_a->data = act_check(ACT_ALLOC((size_t)act_n * sizeof *act_a->data)); act_a->capacity = act_n; } for (int act_i = 0; act_i < act_n; act_i++) " ~ a ~ "_push(act_a, " ~ fill.toC() ~ "); act_a; })";
     }
 }
 

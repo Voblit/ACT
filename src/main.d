@@ -48,7 +48,9 @@ void main(string[] args) {
     string[] progArgs;
     string[] gccArgs;
 
-    string ver = "1.2.1";
+    string ver = "1.3.0";
+//uptade notes: made it faster with a squeezer, made gcc optimize it more, and overhauled gerry.
+
 
     foreach (arg; args[1 .. $]) {
         if (runAfter && !multi && files.length) progArgs ~= arg;
@@ -195,7 +197,7 @@ string runPipeline(string inFile, bool onlyC, bool customName, string[] gccArgs)
         generator.generate(parseAll(sources));
 
         mkdirRecurse(outDir);
-        foreach (name, code; generator.files) std.file.write(buildPath(outDir, name), code);
+        foreach (name, code; generator.files) std.file.write(buildPath(outDir, name), squeeze(code));
 
         if (onlyC) {
             writeln(GREEN ~ "[Success] Output native C file: " ~ buildPath(currentDir, cOutFile) ~ RESET);
@@ -214,7 +216,7 @@ string runPipeline(string inFile, bool onlyC, bool customName, string[] gccArgs)
         string rootBinary = buildPath(currentDir, binName);
 
         writeln(CYAN ~ "[2/4] Invoking GCC for " ~ appName ~ "..." ~ RESET);
-        string[] cmd = ["gcc", "-std=gnu11", "-Os", "-s", "-fwrapv", "-fsigned-char","-o",builtBinary];
+        string[] cmd = ["gcc", "-std=gnu11", "-O2", "-flto", "-s", "-fwrapv", "-fsigned-char","-o",builtBinary];
         foreach (name; generator.files.keys)
             if (name.endsWith(".c")) cmd ~= buildPath(buildDir, name);
         if (generator.needsGC && hasGC(buildDir)) cmd ~= ["-DACT_GC", "-lgc"];
@@ -228,7 +230,9 @@ string runPipeline(string inFile, bool onlyC, bool customName, string[] gccArgs)
 
         writeln(CYAN ~ "[3/4] Copying " ~ binName ~ " back to here..." ~ RESET);
         copy(builtBinary, rootBinary);
-        version(Posix) setAttributes(rootBinary, getAttributes(builtBinary));
+
+        // i made it specifiy linux so that people on macOS cannot use this at all!
+        version(linux) setAttributes(rootBinary, getAttributes(builtBinary));
         remove(builtBinary);
         writeln(GREEN ~ "[4/4] Yippe! Final output: " ~ rootBinary ~ RESET);
         return rootBinary;
