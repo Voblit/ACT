@@ -48,7 +48,7 @@ void main(string[] args) {
     string[] progArgs;
     string[] gccArgs;
 
-    string ver = "1.0.0";
+    string ver = "1.2.1";
 
     foreach (arg; args[1 .. $]) {
         if (runAfter && !multi && files.length) progArgs ~= arg;
@@ -80,10 +80,10 @@ void main(string[] args) {
 
         files = input.split();
 
-        write(CYAN ~ "compile to c only? y/n: " ~ RESET);
+        write(CYAN ~ "compile to c only? (y): " ~ RESET);
         string ans = readln().strip().toLower();
         if (ans == "y" || ans == "yes") onlyC = true;
-	write(CYAN ~ "custom file output name? if no, it defaults to a.out or a.exe." ~ RESET);
+	write(CYAN ~ "custom file output name? if no, it defaults to a.out or a.exe (y):" ~ RESET);
 	ans = readln().strip.toLower();
 	if (ans == "y" || ans == "yes") customName = true;
     }
