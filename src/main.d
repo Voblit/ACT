@@ -48,8 +48,8 @@ void main(string[] args) {
     string[] progArgs;
     string[] gccArgs;
 
-    string ver = "1.3.0";
-//uptade notes: made it faster with a squeezer, made gcc optimize it more, and overhauled gerry.
+    string ver = "1.3.1";
+//update notes: made codegen emit less bloat.
 
 
     foreach (arg; args[1 .. $]) {
