@@ -38,20 +38,20 @@ jobs:
           dub build --build=release --force --non-interactive
 
           if [ "$RUNNER_OS" = "Windows" ]; then
-            ext=".exe"
+            target=".dub/build/application-release-windows-x86_64/ACT.exe"
+            output="dist/actc-windows-latest.exe"
           else
-            ext=""
+            target=".dub/build/application-release-linux.posix-x86_64/ACT"
+            output="dist/actc-ubuntu-latest"
           fi
 
-          target=$(find . -type f \( -name "actc" -o -name "actc.exe" \) \
-            -not -path "./.dub/*" -not -path "./dist/*" | head -n 1)
-
-          if [ -z "$target" ]; then
-            echo "Could not find ACT executable."
+          if [ ! -f "$target" ]; then
+            echo "Build output not found: $target"
+            find .dub/build -type f
             exit 1
           fi
 
-          cp "$target" "dist/actc-${{ matrix.os }}$ext"
+          cp "$target" "$output"
 
       - name: Get date
         id: date
