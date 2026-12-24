@@ -186,12 +186,14 @@ string printCode(string expr, string type, bool nested = false) {
 }
 //this is gerry, say hello to gerry!
 
-class Gerry {
+class Gerry{
     string name;
     int age;
-    this(string name, int age) {
+    string favoriteColor;
+    this(string name, int age, string favoriteColor){
         this.name = name;
         this.age = age;
+        this.favoriteColor = favoriteColor;
     }
 }
 // he does absolutely nothing. 
@@ -312,12 +314,52 @@ class PrintNode : ASTNode {
     ExprNode[] parts;
     this(ExprNode[] parts) { this.parts = parts; }
     override string toC() {
-        string res;
-        foreach (i, p; parts) {
-            if (i > 0) res ~= "\n";
-            res ~= printCode(p.toC(), p.type);
+        static ExprNode[] split(ExprNode e) {
+            auto b = cast(BinaryOpNode) e;
+            if (b && b.op == "~" && b.left.type == "string" && b.right.type == "string"
+                && (cast(LiteralNode) b.right || cast(VarNode) b.right))
+                return split(b.left) ~ b.right;
+            return [e];
         }
-        return res;
+        static bool plain(string c) {
+            foreach (ch; c)
+                if (!(ch == '_' || ch == '.' || (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')))
+                    return false;
+            return true;
+        }
+        string[] res;
+        string fmt, args, single;
+        int count;
+        void flush() {
+            if (count == 1) res ~= single;
+            else if (count) res ~= "printf(\"" ~ fmt ~ "\"" ~ args ~ ");";
+            fmt = args = ""; count = 0;
+        }
+        foreach (part; parts) foreach (p; split(part)) {
+            string c = p.toC(), spec, text;
+            if (cast(LiteralNode) p && p.type == "string" && c.length >= 2 && c[0] == '"') {
+                foreach (ch; c[1 .. $ - 1]) text ~= ch == '%' ? "%%" : [ch].idup;
+                foreach (i; 0 .. c.length - 1) if (c[i] == '\\' && c[i + 1] == 'x') { text ~= "\" \""; break; }
+            } else if (plain(c)) {
+                if (p.type == "int") spec = "%d";
+                else if (p.type == "long") spec = "%lld";
+                else if (p.type == "float") spec = "%g";
+                else if (p.type == "string") spec = "%s";
+            }
+            if (text.length || spec.length) {
+                fmt ~= text ~ spec;
+                if (spec.length) args ~= ", " ~ c;
+                single = printCode(c, p.type);
+                count++;
+            } else {
+                flush();
+                res ~= printCode(c, p.type);
+            }
+        }
+        flush();
+        string joined;
+        foreach (i, r; res) joined ~= (i ? "\n" : "") ~ r;
+        return joined;
     }
 }
 
