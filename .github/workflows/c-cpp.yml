@@ -21,7 +21,7 @@ jobs:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
 
       - name: Install LDC
         uses: dlang-community/setup-dlang@v2
@@ -37,21 +37,20 @@ jobs:
 
           dub build --build=release --force --non-interactive
 
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            target=".dub/build/application-release-windows-x86_64/ACT.exe"
-            output="dist/actc-windows-latest.exe"
-          else
-            target=".dub/build/application-release-linux.posix-x86_64/ACT"
-            output="dist/actc-ubuntu-latest"
-          fi
+          target=$(dub describe --data=target-path --data-list | tail -n 1)
 
           if [ ! -f "$target" ]; then
-            echo "Build output not found: $target"
-            find .dub/build -type f
+            echo "DUB reported an invalid executable path: $target"
+            echo "Searching for ACT executables:"
+            find . -type f \( -name "ACT" -o -name "ACT.exe" \)
             exit 1
           fi
 
-          cp "$target" "$output"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cp "$target" dist/actc-windows-latest.exe
+          else
+            cp "$target" dist/actc-ubuntu-latest
+          fi
 
       - name: Get date
         id: date
